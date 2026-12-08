@@ -8,7 +8,7 @@ mollyb is a standalone gemini protocol server and library written in java, witho
 
 * automatically looks for index.gmi in a directory
 
-* uses TLS (1.2 or 1.3)
+* uses TLS (1.3)
 
 * allows to set a default "not found" page
 
@@ -158,3 +158,13 @@ import com.augmentedlogic.mollyb.*;
 
     }
 ```
+
+## Changelog
+
+### v0.8.1
+
+* switch to executor for multithreading
+
+* mitigate TLS 1.3 problems with some clients
+
+* compile target is now java 17

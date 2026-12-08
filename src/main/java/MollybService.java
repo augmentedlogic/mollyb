@@ -24,6 +24,9 @@ import javax.net.ssl.X509ExtendedTrustManager;
 import java.security.KeyStore;
 import javax.net.ssl.*;
 import java.util.Properties;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
 
 /**
  * service class that initates the SSL connection and throws the service thread
@@ -33,14 +36,14 @@ public class MollybService {
     /**
      * server build version
      **/
-    public static final String VERSION = "0.7.4";
+    public static final String VERSION = "0.8.1";
 
     private String bind_to = "localhost";
     private int port = 8080;
     private boolean debug = false;
     private boolean is_embedded = true;
     private int backlog = 200;
-    private int so_timeout = 5000;
+    private int so_timeout = 10000;
     private String webroot = null;
     private String access_log = null;
     private String debug_log = null;
@@ -187,57 +190,63 @@ public class MollybService {
      * @throws Exception if spawning the thread fails
      */
     public void start() throws Exception {
+        System.setProperty("jdk.tls.server.enableSessionTicketExtension", "false");
+        System.setProperty("jdk.tls.acknowledgeCloseNotify", "true");
+
+
+        String keystore = this.keystore;
+        String password = this.keystore_password;
+        if(this.key_password == null) {
+            this.key_password = this.keystore_password;
+        }
+
+        KeyStore keystore_object = KeyStore.getInstance(KeyStore.getDefaultType());
 
         try {
 
-            String keystore = this.keystore;
-            String password = this.keystore_password;
-            if(this.key_password == null) {
-                this.key_password = this.keystore_password;
-            }
-
-            KeyStore keystore_object = KeyStore.getInstance(KeyStore.getDefaultType());
             keystore_object.load(new FileInputStream(keystore), this.keystore_password.toCharArray());
-
-            KeyManagerFactory keyManagerFactory = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
-            keyManagerFactory.init(keystore_object, this.key_password.toCharArray());
-
-            SSLContext sslContext = SSLContext.getInstance("TLSv1.2");
-            TrustManagerFactory factory = TrustManagerFactory.getInstance(
-                                              TrustManagerFactory.getDefaultAlgorithm());
-            factory.init(keystore_object);
-            sslContext.init(keyManagerFactory.getKeyManagers(), factory.getTrustManagers(), null);
-
-            SSLServerSocketFactory ssfactory = sslContext.getServerSocketFactory();
-            ServerSocket listener = ssfactory.createServerSocket(this.port, 5000, InetAddress.getByName(this.bind_to));
-            SSLServerSocket sslListener = (SSLServerSocket) listener;
-            sslListener.setNeedClientAuth(false);
-            sslListener.setEnabledProtocols(new String[] {"TLSv1.2", "TLSv1.3"});
-
-            // we leave that for later implementation
-            // sslListener.setWantClientAuth(true);
-
-            if(this.access_log != null) {
-                LogTool.setAccessLog(this.access_log);
-            }
-            if(this.debug_log != null) {
-                LogTool.setDebugLog(this.debug_log);
-            }
-            if(this.error_log != null) {
-                LogTool.setErrorLog(this.error_log);
-            }
-
-
-            while (true) {
-                int thread_count = java.lang.Thread.activeCount();
-                Runnable runnable =  new ServiceThread(sslListener.accept(), this.so_timeout, this.webroot, this.handlers, this.custom_not_found, this.is_embedded, this.debug);
-                Thread thread = new Thread(runnable);
-                thread.start();
-            }
-
 
         } catch (IOException e) {
             new LogTool().error(LogTool.getLogPoint(), e);
+        }
+
+
+        KeyManagerFactory keyManagerFactory = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
+        keyManagerFactory.init(keystore_object, this.key_password.toCharArray());
+
+        SSLContext sslContext = SSLContext.getInstance("TLS");
+        TrustManagerFactory factory = TrustManagerFactory.getInstance(
+                                          TrustManagerFactory.getDefaultAlgorithm());
+        factory.init(keystore_object);
+        sslContext.init(keyManagerFactory.getKeyManagers(), factory.getTrustManagers(), null);
+
+        SSLServerSocketFactory ssfactory = sslContext.getServerSocketFactory();
+
+        if(this.access_log != null) {
+            LogTool.setAccessLog(this.access_log);
+        }
+        if(this.debug_log != null) {
+            LogTool.setDebugLog(this.debug_log);
+        }
+        if(this.error_log != null) {
+            LogTool.setErrorLog(this.error_log);
+        }
+
+        ExecutorService threadPool = Executors.newCachedThreadPool();
+
+        try (SSLServerSocket serverSocket = (SSLServerSocket) ssfactory.createServerSocket(this.port)) {
+            serverSocket.setEnabledProtocols(new String[] {"TLSv1.3"});
+
+            System.out.println("Mollyb Server listening on port " + this.port + "...");
+
+            while (!Thread.currentThread().isInterrupted()) {
+                SSLSocket clientSocket = (SSLSocket) serverSocket.accept();
+                // We trigger the handshake inside the thread instead
+                ServiceThread st = new ServiceThread(this.so_timeout, this.webroot, this.handlers, this.custom_not_found, this.is_embedded, this.debug);
+                threadPool.submit(() -> st.handle(clientSocket));
+            }
+        } finally {
+            threadPool.shutdown();
         }
 
     }
