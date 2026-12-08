@@ -21,11 +21,11 @@ import java.lang.Object;
 import javax.net.ssl.*;
 
 /**
- * service thread thrown by MollybServer
+ * service thread thrown by MollybService
  */
 class ServiceThread {
 
-    private int so_timeout = 20000;
+    private int so_timeout = 50000;
     private boolean debug = false;
     private String webroot = null;
     private String custom_not_found = null;
@@ -34,7 +34,7 @@ class ServiceThread {
     private Boolean is_embedded = true;
 
     /**
-     * service thread thrown by MollybService
+     * constructor
      */
     @SuppressWarnings("unchecked")
     public ServiceThread(int so_timeout, String webroot, LinkedHashMap handlers, String custom_not_found, Boolean is_embedded, boolean debug) {
@@ -46,6 +46,9 @@ class ServiceThread {
         this.custom_not_found = custom_not_found;
     }
 
+    /**
+     * handles the request
+     **/
     public void handle(SSLSocket socket) {
 
         int response_status = 20;
@@ -59,7 +62,7 @@ class ServiceThread {
 
 
             try {
-                socket.setSoTimeout(30_000);
+                socket.setSoTimeout(this.so_timeout);
                 if(this.debug == true) {
                     new LogTool().debug("Connected: " + socket.getRemoteSocketAddress() +
                                         " | Protocol: " + socket.getSession().getProtocol());
@@ -197,8 +200,7 @@ class ServiceThread {
                         response_status = 51;
 
                     } else if(is_media == true) {
-
-                        // add
+                        // media files are written directly to the OutputStream via Files.copy
                         String media_mimetype = MollybToolkit.getMediaContentType(final_path);
                         String header = "20 " + media_mimetype + "\r\n";
                         data_out.write(header.getBytes(StandardCharsets.UTF_8));

@@ -26,7 +26,9 @@ import javax.net.ssl.*;
 import java.util.Properties;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.SynchronousQueue;
+import java.util.concurrent.TimeUnit;
 
 /**
  * service class that initates the SSL connection and throws the service thread
@@ -36,14 +38,14 @@ public class MollybService {
     /**
      * server build version
      **/
-    public static final String VERSION = "0.8.1";
+    public static final String VERSION = "0.8.2";
 
     private String bind_to = "localhost";
-    private int port = 8080;
+    private int port = 1965;
     private boolean debug = false;
     private boolean is_embedded = true;
-    private int backlog = 200;
-    private int so_timeout = 10000;
+    private int max_threads = 50;
+    private int so_timeout = 30000;
     private String webroot = null;
     private String access_log = null;
     private String debug_log = null;
@@ -76,12 +78,12 @@ public class MollybService {
     }
 
     /**
-     * sets the socket backlog
+     * sets the executor maxmimum threads
      *
-     * @param backlog the socket backlog, default is 200
+     * @param max_threads the executor maxmimum threads, default is 200
      */
-    public void setBacklog(int backlog) {
-        this.backlog = backlog;
+    public void setMaxThreads(int max_threads) {
+        this.max_threads = max_threads;
     }
 
     /**
@@ -232,7 +234,16 @@ public class MollybService {
             LogTool.setErrorLog(this.error_log);
         }
 
-        ExecutorService threadPool = Executors.newCachedThreadPool();
+        //ExecutorService threadPool = Executors.newCachedThreadPool();
+        ExecutorService threadPool = new ThreadPoolExecutor(
+        0,                                        // corePoolSize (scales down to 0 when idle)
+        this.max_threads,                         // maximumPoolSize (replaces Integer.MAX_VALUE)
+        60L,                                      // keepAliveTime
+        TimeUnit.SECONDS,                         // time unit
+        new SynchronousQueue<>(),                 // hands tasks directly to threads without queuing
+        new ThreadPoolExecutor.CallerRunsPolicy() // prevents RejectedExecutionException when busy
+        );
+
 
         try (SSLServerSocket serverSocket = (SSLServerSocket) ssfactory.createServerSocket(this.port)) {
             serverSocket.setEnabledProtocols(new String[] {"TLSv1.3"});

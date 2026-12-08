@@ -41,6 +41,15 @@ public class MollybToolkit {
         if(path_to_file.toLowerCase().endsWith(".jpg")
                 || path_to_file.toLowerCase().endsWith(".jpeg")
                 || path_to_file.toLowerCase().endsWith(".png")
+                || path_to_file.toLowerCase().endsWith(".bmp")
+                || path_to_file.toLowerCase().endsWith(".tga")
+                || path_to_file.toLowerCase().endsWith(".mp3")
+                || path_to_file.toLowerCase().endsWith(".ogg")
+                || path_to_file.toLowerCase().endsWith(".oga")
+                || path_to_file.toLowerCase().endsWith(".wav")
+                || path_to_file.toLowerCase().endsWith(".webp")
+                || path_to_file.toLowerCase().endsWith(".mp4")
+                || path_to_file.toLowerCase().endsWith(".webm")
                 || path_to_file.toLowerCase().endsWith(".gif")) {
             return true;
         }
