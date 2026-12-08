@@ -234,16 +234,14 @@ public class MollybService {
             LogTool.setErrorLog(this.error_log);
         }
 
-        //ExecutorService threadPool = Executors.newCachedThreadPool();
         ExecutorService threadPool = new ThreadPoolExecutor(
-        0,                                        // corePoolSize (scales down to 0 when idle)
-        this.max_threads,                         // maximumPoolSize (replaces Integer.MAX_VALUE)
-        60L,                                      // keepAliveTime
-        TimeUnit.SECONDS,                         // time unit
-        new SynchronousQueue<>(),                 // hands tasks directly to threads without queuing
-        new ThreadPoolExecutor.CallerRunsPolicy() // prevents RejectedExecutionException when busy
+            0,
+            this.max_threads, // maximumPoolSize (replaces Integer.MAX_VALUE)
+            60L,
+            TimeUnit.SECONDS,
+            new SynchronousQueue<>(),
+            new ThreadPoolExecutor.CallerRunsPolicy()
         );
-
 
         try (SSLServerSocket serverSocket = (SSLServerSocket) ssfactory.createServerSocket(this.port)) {
             serverSocket.setEnabledProtocols(new String[] {"TLSv1.3"});
