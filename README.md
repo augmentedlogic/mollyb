@@ -75,7 +75,7 @@ You can get mollyb from maven central
 <dependency>
     <groupId>com.augmentedlogic</groupId>
     <artifactId>mollyb</artifactId>
-    <version>0.7.4</version>
+    <version>0.8.4</version>
 </dependency>
 
 ### Setting up the embedded service
