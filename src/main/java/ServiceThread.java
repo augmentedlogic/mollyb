@@ -53,6 +53,10 @@ class ServiceThread {
 
         int response_status = 20;
         long payload_size = 0;
+        String final_path = null;
+        String received_path = null;
+        Boolean is_media = false;
+        Boolean is_feed = false;
 
         try (socket;
                     BufferedReader in = new BufferedReader(new InputStreamReader(socket.getInputStream()));
@@ -68,10 +72,6 @@ class ServiceThread {
                                         " | Protocol: " + socket.getSession().getProtocol());
                 }
 
-                String final_path = null;
-                String got_path = null;
-                Boolean is_media = false;
-                Boolean is_feed = false;
 
                 // getting the remote_address
                 String remote_address=(((InetSocketAddress) socket.getRemoteSocketAddress()).getAddress()).toString().replace("/","");
@@ -85,7 +85,6 @@ class ServiceThread {
                     new LogTool().debug("PATH: " + request.getPath());
                     new LogTool().debug("QUERY: " + request.getQuery());
                 }
-
 
                 // the routing decision, only if run as embedded
                 if(this.is_embedded == true) {
@@ -102,51 +101,49 @@ class ServiceThread {
                 }
 
 
-
                 if (requestLine == null || requestLine.length() == 0) {
 
                     response_status = 59;
-                    got_path = "invalid";
+                    received_path = "invalid";
                     out.print(Response.BAD_REQUEST + "\r\n");
 
                 } else if(requestLine.length() > 2048) {
 
                     response_status = 59;
-                    got_path = "invalid";
+                    received_path = "invalid";
                     out.print(Response.BAD_REQUEST + "\r\n");
 
                 } else if(!requestLine.startsWith("gemini:")) {
 
                     response_status = 59;
-                    got_path = "invalid";
+                    received_path = "invalid";
                     out.print(Response.BAD_REQUEST + "\r\n");
 
                 } else if(requestLine.contains(" ")) {
 
                     response_status = 59;
-                    got_path = "invalid";
+                    received_path = "invalid";
                     out.print(Response.BAD_REQUEST + "\r\n");
 
                 } else {
-                    // DEBUG ONLY
                     if(this.debug == true) {
                         new LogTool().debug("REQUEST: " + requestLine);
                     }
 
-                    got_path = MollybToolkit.extractPath(new URL(replaced));
-                    got_path = MollybToolkit.sanitizeFilePath(got_path);
+                    received_path = MollybToolkit.extractPath(new URL(replaced));
+                    received_path = MollybToolkit.sanitizeFilePath(received_path);
 
 
-                    if(got_path.endsWith(".gmi")) {
-                        final_path = this.webroot + got_path;
-                    } else if (MollybToolkit.isMediaFile(got_path) == true) {
+                    if(received_path.endsWith(".gmi")) {
+                        final_path = this.webroot + received_path;
+                    } else if (MollybToolkit.isMediaFile(received_path) == true) {
                         is_media = true;
-                        final_path = this.webroot + got_path;
-                    } else if (got_path.endsWith(".xml")) {
+                        final_path = this.webroot + received_path;
+                    } else if (received_path.endsWith(".xml") || received_path.endsWith(".rss")) {
                         is_feed = true;
-                        final_path = this.webroot + got_path;
+                        final_path = this.webroot + received_path;
                     } else {
-                        final_path = this.webroot + got_path + "/index.gmi";
+                        final_path = this.webroot + received_path + "/index.gmi";
                     }
 
                     // DEBUG ONLY
@@ -156,6 +153,8 @@ class ServiceThread {
                     }
 
 
+                    // if the request is supposed to be processed by a handler
+                    // embedded use only
                     if(this.handler != null) {
 
                         if(this.is_embedded == true) {
@@ -181,7 +180,7 @@ class ServiceThread {
                             }
                         }
 
-
+                    // requested file does not exist
                     } else if(!MollybToolkit.fileExists(final_path)) {
                         if(this.custom_not_found != null) {
                             if(this.debug == true) {
@@ -199,12 +198,15 @@ class ServiceThread {
                         }
                         response_status = 51;
 
+                    // if the requested file is a media file
                     } else if(is_media == true) {
-                        // media files are written directly to the OutputStream via Files.copy
+                        // media files are written directly
+                        // to the OutputStream via Files.copy
                         String media_mimetype = MollybToolkit.getMediaContentType(final_path);
                         String header = "20 " + media_mimetype + "\r\n";
                         data_out.write(header.getBytes(StandardCharsets.UTF_8));
                         Files.copy(Paths.get(final_path), data_out);
+                    // if the requested file is a feed (xml)
                     } else if(is_feed == true) {
                         Response response = new Response();
                         //out.print(Response.OK + "\r\n");
@@ -235,10 +237,10 @@ class ServiceThread {
                 out.flush();
 
                 // for logging purposes, we add a "/" to the root path
-                if(got_path == "") {
-                    got_path = "/";
+                if(received_path == "") {
+                    received_path = "/";
                 }
-                new LogTool().write(remote_address + " " + got_path + " " + response_status + " " + payload_size);
+                new LogTool().write(remote_address + " " + received_path + " " + response_status + " " + payload_size);
 
             } catch (Exception e) {
 

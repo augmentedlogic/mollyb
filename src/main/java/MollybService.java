@@ -38,7 +38,7 @@ public class MollybService {
     /**
      * server build version
      **/
-    public static final String VERSION = "0.8.2";
+    public static final String VERSION = "0.8.4";
 
     private String bind_to = "localhost";
     private int port = 1965;
@@ -195,7 +195,6 @@ public class MollybService {
         System.setProperty("jdk.tls.server.enableSessionTicketExtension", "false");
         System.setProperty("jdk.tls.acknowledgeCloseNotify", "true");
 
-
         String keystore = this.keystore;
         String password = this.keystore_password;
         if(this.key_password == null) {
@@ -203,7 +202,6 @@ public class MollybService {
         }
 
         KeyStore keystore_object = KeyStore.getInstance(KeyStore.getDefaultType());
-
         try {
 
             keystore_object.load(new FileInputStream(keystore), this.keystore_password.toCharArray());
@@ -211,7 +209,6 @@ public class MollybService {
         } catch (IOException e) {
             new LogTool().error(LogTool.getLogPoint(), e);
         }
-
 
         KeyManagerFactory keyManagerFactory = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
         keyManagerFactory.init(keystore_object, this.key_password.toCharArray());
