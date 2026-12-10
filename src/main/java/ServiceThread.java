@@ -161,6 +161,7 @@ class ServiceThread {
                                 for( String line : dynamic_response.getBody()) {
                                     out.print(line);
                                 }
+                                payload_size = dynamic_response.getPayloadSize();
 
                             } catch(Exception e) {
                                 Thread t = Thread.currentThread();

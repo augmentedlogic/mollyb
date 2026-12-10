@@ -77,7 +77,6 @@ public class Response {
     private int status_code = 20;
     private ArrayList<String> payload_lines = new ArrayList<String>();
 
-
     /**
      * returns the filesize of static file served
      *
@@ -135,6 +134,7 @@ public class Response {
         if(body != null) {
             String[] lines = body.split(System.getProperty("line.separator"));
             for(String line: lines) {
+                this.filesize = this.filesize + line.length();
                 this.payload_lines.add(line + "\r\n");
             }
         }
