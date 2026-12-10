@@ -12,6 +12,7 @@ import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
+import java.util.HashMap;
 import java.io.FileOutputStream;
 import java.io.PrintWriter;
 import java.io.File;
@@ -137,6 +138,21 @@ public class LogTool {
         }
     }
 
+    /**
+     * wrapper for writing to the access log
+     *
+     * @param access_log_obj message details added to the log file
+     **/
+    protected void access(HashMap access_log_obj) {
+        Properties systemProperties = System.getProperties();
+        String access_log = systemProperties.getProperty("mollyb.access_log");
+        if(access_log != null) {
+            String msg = "ip:" + access_log_obj.get("remote_address") + " path:" + access_log_obj.get("path")
+                         + " status:" + access_log_obj.get("response_status") + " took:" + access_log_obj.get("took") + " size:" + access_log_obj.get("payload_size");
+            this.writeTo(access_log, msg);
+        }
+
+    }
 
     /**
      * wrapper for writing to the debug log

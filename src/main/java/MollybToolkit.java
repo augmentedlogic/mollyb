@@ -63,14 +63,17 @@ public class MollybToolkit {
     * @throws IOException if file does not exist
     * @return the mimetype
     */
-    public static String getMediaContentType(String path) throws IOException {
-        String mime = null;
+    public static HashMap getMediaInfo(String path) throws IOException {
+        //String mime = null;
+        //long fileSizeInBytes = 0;
+        HashMap<String, Object> info = new HashMap<String, Object>();
         try {
-            mime = Files.probeContentType(Paths.get(path));
+            info.put("mime", Files.probeContentType(Paths.get(path)));
+            info.put("size", Files.size(Paths.get(path)));
         } catch(Exception e) {
             new LogTool().error(LogTool.getLogPoint(), e);
         }
-        return mime;
+        return info;
     }
 
     /**

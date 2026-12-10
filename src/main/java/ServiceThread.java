@@ -32,12 +32,15 @@ class ServiceThread {
     private Object handler = null;
     private LinkedHashMap<String, Object> handlers = null;
     private Boolean is_embedded = true;
+    private HashMap<String, Object> access_log_obj = new HashMap<String, Object>();
+    private double benchmark_start = 0;
 
     /**
      * constructor
      */
     @SuppressWarnings("unchecked")
     public ServiceThread(int so_timeout, String webroot, LinkedHashMap handlers, String custom_not_found, Boolean is_embedded, boolean debug) {
+        this.benchmark_start = Long.valueOf(String.valueOf(System.currentTimeMillis()));
         this.debug = debug;
         this.handlers = handlers;
         this.webroot = webroot;
@@ -75,6 +78,8 @@ class ServiceThread {
 
                 // getting the remote_address
                 String remote_address=(((InetSocketAddress) socket.getRemoteSocketAddress()).getAddress()).toString().replace("/","");
+                this.access_log_obj.put("remote_address", remote_address);
+
                 Request request = new Request();
                 String requestLine = in.readLine();
                 String replaced = requestLine.replace("gemini:", "http:");
@@ -100,26 +105,11 @@ class ServiceThread {
                     }
                 }
 
-
-                if (requestLine == null || requestLine.length() == 0) {
-
-                    response_status = 59;
-                    received_path = "invalid";
-                    out.print(Response.BAD_REQUEST + "\r\n");
-
-                } else if(requestLine.length() > 2048) {
-
-                    response_status = 59;
-                    received_path = "invalid";
-                    out.print(Response.BAD_REQUEST + "\r\n");
-
-                } else if(!requestLine.startsWith("gemini:")) {
-
-                    response_status = 59;
-                    received_path = "invalid";
-                    out.print(Response.BAD_REQUEST + "\r\n");
-
-                } else if(requestLine.contains(" ")) {
+                if (requestLine == null
+                        || requestLine.length() == 0
+                        || requestLine.length() > 2048
+                        || requestLine.startsWith("gemini:") == false
+                        || requestLine.contains(" ")) {
 
                     response_status = 59;
                     received_path = "invalid";
@@ -132,7 +122,6 @@ class ServiceThread {
 
                     received_path = MollybToolkit.extractPath(new URL(replaced));
                     received_path = MollybToolkit.sanitizeFilePath(received_path);
-
 
                     if(received_path.endsWith(".gmi")) {
                         final_path = this.webroot + received_path;
@@ -151,7 +140,6 @@ class ServiceThread {
                         new LogTool().debug("LOOKUP:" + final_path);
                         new LogTool().debug("MEDIA: " + is_media);
                     }
-
 
                     // if the request is supposed to be processed by a handler
                     // embedded use only
@@ -180,7 +168,7 @@ class ServiceThread {
                             }
                         }
 
-                    // requested file does not exist
+                        // requested file does not exist
                     } else if(!MollybToolkit.fileExists(final_path)) {
                         if(this.custom_not_found != null) {
                             if(this.debug == true) {
@@ -197,19 +185,19 @@ class ServiceThread {
                             out.print(Response.NOT_FOUND + "\r\n");
                         }
                         response_status = 51;
-
-                    // if the requested file is a media file
+                        // if the requested file is a media file
                     } else if(is_media == true) {
                         // media files are written directly
                         // to the OutputStream via Files.copy
-                        String media_mimetype = MollybToolkit.getMediaContentType(final_path);
+                        HashMap<String, Object> info = MollybToolkit.getMediaInfo(final_path);
+                        String media_mimetype = (String) info.get("mime");
+                        payload_size = (long) info.get("size");
                         String header = "20 " + media_mimetype + "\r\n";
                         data_out.write(header.getBytes(StandardCharsets.UTF_8));
                         Files.copy(Paths.get(final_path), data_out);
-                    // if the requested file is a feed (xml)
+                        // if the requested file is a feed (xml)
                     } else if(is_feed == true) {
                         Response response = new Response();
-                        //out.print(Response.OK + "\r\n");
                         out.print("20 text/xml\r\n");
                         ArrayList<String> payload = response.getStaticPayload(final_path);
                         payload_size = response.getPayloadSize();
@@ -240,7 +228,12 @@ class ServiceThread {
                 if(received_path == "") {
                     received_path = "/";
                 }
-                new LogTool().write(remote_address + " " + received_path + " " + response_status + " " + payload_size);
+                this.access_log_obj.put("response_status", response_status);
+                this.access_log_obj.put("path", received_path);
+                this.access_log_obj.put("payload_size", payload_size);
+                double t = ( ( Long.valueOf(String.valueOf(System.currentTimeMillis())) - this.benchmark_start ) / 1000.0000 );
+                this.access_log_obj.put("took", t);
+                new LogTool().access(this.access_log_obj);
 
             } catch (Exception e) {
 

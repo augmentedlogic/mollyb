@@ -3,7 +3,7 @@
   <modelVersion>4.0.0</modelVersion>
   <groupId>com.augmentedlogic</groupId>
   <artifactId>mollyb</artifactId>
-  <version>0.8.4</version>
+  <version>0.8.5</version>
   <name>mollyb</name>
   <description>gemini protocol server library</description>
   <url>https://developer.augmentedlogic.com/project/mollyb</url>

@@ -38,7 +38,7 @@ public class MollybService {
     /**
      * server build version
      **/
-    public static final String VERSION = "0.8.4";
+    public static final String VERSION = "0.8.5";
 
     private String bind_to = "localhost";
     private int port = 1965;
