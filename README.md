@@ -68,7 +68,7 @@ See the certifcates.sh exacmple in the scripts/ folder for how to generate self-
 java -jar target/mollyb-server.jar /path/to/your/config.ini
 ```
 
-## Example config.ini
+### Example config.ini
 
 ```
 [service]
