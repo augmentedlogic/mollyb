@@ -1,6 +1,6 @@
 # mollyb
 
-mollyb (pronounced "moh·lib") is a standalone gemini protocol server and library written in java.
+mollyb (pronounced "mol·lib") is a standalone gemini protocol server and library written in java.
 
 ## Supported features
 
