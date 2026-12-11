@@ -28,6 +28,12 @@ mollyb (pronounced "moh·lib") is a standalone gemini protocol server and librar
 
 * CGI (maybe in the future, no promise)
 
+### Features that might be supported in the future
+
+* directory index listing
+
+* SNI support for multiple domains 
+
 ## Setup
 
 ### Build
