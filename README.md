@@ -161,6 +161,7 @@ or
 ms.addHandler("/projects/*", new ExampleHandler());
 
 ```
+### Handler example
 
 Now you need a handler, as an example, a handler that will take an input:
 
@@ -198,6 +199,7 @@ import com.augmentedlogic.mollyb.Response;
     }
 
 ```
+### Handler example with client identity
 
 Now an example for a handler that deals with client identity verification.
 
