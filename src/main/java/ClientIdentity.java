@@ -1,6 +1,6 @@
 /**
  *
- * @copyright 2020 Wolfgang Hauptfleisch <dev@augmentedlogic.com>
+ * @copyright 2026 Wolfgang Hauptfleisch <dev@augmentedlogic.com>
  * Apache Licence Version 2.0
  * This file is part of mollyb
  *
@@ -17,34 +17,50 @@ import javax.net.ssl.*;
 import java.security.cert.CertificateException;
 import java.security.cert.CertificateExpiredException;
 import java.security.cert.CertificateNotYetValidException;
+
+import java.security.MessageDigest;
+import java.security.cert.Certificate;
 import java.security.cert.X509Certificate;
+import java.util.HexFormat;
+
 
 /**
- *  This is for future identity handling, not yet in use
- *
+ *  This class extracts information from the client certificate
  **/
 class ClientIdentity {
 
-    private X509Certificate peer_certificate;
     private String name = null;
+    private String fingerprint = null;
+    private int status = 1;
+    private byte[] encoded;
 
-    public void parse(SSLSession session) throws Exception {
+    public void parse(SSLSocket socket) throws Exception {
+
         try {
-            this.peer_certificate = (X509Certificate) session.getPeerCertificates()[0];
 
+            Certificate[] certs = socket.getSession().getPeerCertificates();
+            X509Certificate clientCert = (X509Certificate) certs[0];
 
-            try {
-                peer_certificate.checkValidity();
-                this.name = this.peer_certificate.getSubjectX500Principal().getName();
+            // check validity and extract details
+            clientCert.checkValidity();
+            this.name = clientCert.getSubjectX500Principal().getName();
+            this.encoded = clientCert.getEncoded();
 
-            } catch (CertificateExpiredException e) {
-                new LogTool().error(LogTool.getLogPoint(), e);
-            }
-
+            // create hash sha-256 hex
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] hash = digest.digest(clientCert.getEncoded());
+            this.fingerprint = HexFormat.of().formatHex(hash);
+            this.status = 3;
 
         } catch (SSLPeerUnverifiedException e) {
-            this.peer_certificate = null;
-            new LogTool().error(LogTool.getLogPoint(), e);
+            this.status = 1;
+            // Status 1: peer not authenticated
+            // No certificate was sent by the client
+
+        } catch (java.security.cert.CertificateExpiredException | java.security.cert.CertificateNotYetValidException e) {
+            this.status = 2;
+            // Status 2: Certificate is outside its valid date range
+            // recommended response is: "62 Certificate not valid"
         }
 
     }
@@ -52,5 +68,18 @@ class ClientIdentity {
     public String getName() {
         return this.name;
     }
+
+    public byte[] getEncoded() {
+        return this.encoded;
+    }
+
+    public String getFingerprint() {
+        return this.fingerprint;
+    }
+
+    public int getStatus() {
+        return this.status;
+    }
+
 
 }

@@ -1,8 +1,8 @@
 # mollyb
 
-mollyb is a standalone gemini protocol server and library written in java, without dependencies.
+mollyb (pronounced "moh·lib") is a standalone gemini protocol server and library written in java.
 
-## supported features
+## Supported features
 
 * serves .gmi files
 
@@ -22,14 +22,15 @@ mollyb is a standalone gemini protocol server and library written in java, witho
 
 * dynamic pages/input handling: embedded use only (no cgi support)
 
-## currently unsupported features
+* client certificate (identities) handling, embedded use only, since 0.8.6
 
-* client certificates (Identities)
+### Currently unsupported features
+
+* CGI (maybe in the future, no promise)
 
 ## Setup
 
-
-### Building
+### Build
 
 Assuming you have some recent JDK and maven installed:
 
@@ -41,12 +42,13 @@ Assuming you have some recent JDK and maven installed:
 mvn package
 ```
 
+The resulting jar can then be found in target/mollyb-server.jar
+
 ### TLS
 
-The server does not directly work with pem files. To help you convert your fullchain.pem and privkey.pem into a .jks (java keystore) file,
-see the certifcates.sh in the scripts/ folder.
+See the certifcates.sh exacmple in the scripts/ folder for how to generate self-signed certificate and keystore file for a domain.
 
-## As a standalone server
+## 1. As a standalone server for static files
 
 ### Configuration
 
@@ -60,6 +62,27 @@ see the certifcates.sh in the scripts/ folder.
 java -jar target/mollyb-server.jar /path/to/your/config.ini
 ```
 
+## Example config.ini
+
+```
+[service]
+port = 1965
+bind = localhost
+webroot = /var/www
+debug = 0
+ 
+; setting a logfile is optional
+access_log = /path/to/access.log
+debug_log = /path/to/debug.log
+ 
+[security]
+keystore = /path/to/keystore.jks
+password = mysecret
+; only if your key password differs from the keystore password
+key_password = mysecret
+
+```
+
 ### Does it work?
 
 Sort of, yes.
@@ -67,8 +90,7 @@ Sort of, yes.
 gemini://molly.augmentedlogic.com
 
 
-## Using mollyb as a library to create dynamic services 
-
+## 2. Mollyb as a library to create a java application server for the gemini space 
 
 You can get mollyb from maven central
 
@@ -76,35 +98,41 @@ You can get mollyb from maven central
 <dependency>
     <groupId>com.augmentedlogic</groupId>
     <artifactId>mollyb</artifactId>
-    <version>0.8.4</version>
+    <version>0.8.6</version>
 </dependency>
 ```
 
 ### Setting up the embedded service
 
-```
-import com.augmentedlogic.mollyb.*;
+```java
+import com.augmentedlogic.mollyb.MollybService;
 
 public class Main {
 
     public static void main( String[] args ) {
 
         MollybService ms = new MollybService("0.0.0.0", 1965);
-        // if you want debug output
+        // optional: if you want debug output
         ms.setDebug(true);
 
         ms.setWebroot("/path/to/your/webroot");
         ms.setKeystore("/path/to/your/keystore.jks");
         ms.setKeystorePassword("mysecret");
+
+        // optional: if your key password differs from the keystore password
         ms.setKeyPassword("mysecret");
-        // set a custom not found page
+
+        // optional: set a custom not found page
         ms.setCustomNotFound("/path/to/your/not_found.gmi");
 
-        // logging
+        // optional: logging
         ms.setAccessLog("/path/to/your/access.log");
 
         // add a path that will be handle dynamically
         ms.addHandler("/dynamic", new ExampleHandler());
+
+        // another handler that can do client identity verification
+        ms.addHandler("/secret", new SecretHandler());
 
         try {
             ms.start();
@@ -116,9 +144,9 @@ public class Main {
 }
 ```
 
-Note that addHandler() accepts both exact as well as wildcards, e.g. :
+Note that addHandler() accepts both exact pathes as well as wildcards, e.g. :
 
-```
+```java
 
 ms.addHandler("/dynamic", new ExampleHandler());
 
@@ -131,8 +159,11 @@ ms.addHandler("/projects/*", new ExampleHandler());
 Now you need a handler, as an example, a handler that will take an input:
 
 
-```
-import com.augmentedlogic.mollyb.*;
+```java
+
+import com.augmentedlogic.mollyb.GeminiHandler;
+import com.augmentedlogic.mollyb.Request;
+import com.augmentedlogic.mollyb.Response;
 
     public class ExampleHandler implements GeminiHandler
     {
@@ -159,9 +190,51 @@ import com.augmentedlogic.mollyb.*;
       }
 
     }
+
 ```
 
+Now an example for a handler that deals with client identity verification.
+
+```java
+
+import com.augmentedlogic.mollyb.GeminiHandler;
+import com.augmentedlogic.mollyb.Request;
+import com.augmentedlogic.mollyb.Response;
+ 
+    public class SecretHandler implements GeminiHandler
+    {
+ 
+      public Response handle(Request request, Response response)
+      {
+ 
+            if(request.getClientIdentityFingerprint() == null) {
+ 
+                response.setHeader("60 Client certificate required");
+ 
+            } else {
+
+                response.setHeader(Response.OK);
+                response.addBody("# Hello There");
+                // The client certificate fingerprint is a sha-256 hashed string
+                response.addBody("Fingerprint: " + request.getClientIdentityFingerprint());
+                // The human readable name of the client certificate such as "CN=whatever"
+                // This is not unique and should not be used to identify the client
+                response.addBody("Name: " + request.getClientIdentityName());
+
+            }
+            return response;
+      }
+ 
+    }
+
+```
+
+
 ## Changelog
+
+### v0.8.6
+
+* Client Identity (client certificate) handling for embedded use
 
 ### v0.8.1
 

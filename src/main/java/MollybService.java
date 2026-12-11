@@ -1,6 +1,6 @@
 /**
  *
- * @copyright 2020 Wolfgang Hauptfleisch <dev@augmentedlogic.com>
+ * @copyright 2026 Wolfgang Hauptfleisch <dev@augmentedlogic.com>
  * Apache Licence Version 2.0
  * This file is part of mollyb
  *
@@ -20,6 +20,7 @@ import java.lang.reflect.*;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.X509ExtendedKeyManager;
 import javax.net.ssl.X509ExtendedTrustManager;
+import java.security.cert.X509Certificate;
 
 import java.security.KeyStore;
 import javax.net.ssl.*;
@@ -38,7 +39,7 @@ public class MollybService {
     /**
      * server build version
      **/
-    public static final String VERSION = "0.8.5";
+    public static final String VERSION = "0.8.6";
 
     private String bind_to = "localhost";
     private int port = 1965;
@@ -192,34 +193,9 @@ public class MollybService {
      * @throws Exception if spawning the thread fails
      */
     public void start() throws Exception {
+
         System.setProperty("jdk.tls.server.enableSessionTicketExtension", "false");
         System.setProperty("jdk.tls.acknowledgeCloseNotify", "true");
-
-        String keystore = this.keystore;
-        String password = this.keystore_password;
-        if(this.key_password == null) {
-            this.key_password = this.keystore_password;
-        }
-
-        KeyStore keystore_object = KeyStore.getInstance(KeyStore.getDefaultType());
-        try {
-
-            keystore_object.load(new FileInputStream(keystore), this.keystore_password.toCharArray());
-
-        } catch (IOException e) {
-            new LogTool().error(LogTool.getLogPoint(), e);
-        }
-
-        KeyManagerFactory keyManagerFactory = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
-        keyManagerFactory.init(keystore_object, this.key_password.toCharArray());
-
-        SSLContext sslContext = SSLContext.getInstance("TLS");
-        TrustManagerFactory factory = TrustManagerFactory.getInstance(
-                                          TrustManagerFactory.getDefaultAlgorithm());
-        factory.init(keystore_object);
-        sslContext.init(keyManagerFactory.getKeyManagers(), factory.getTrustManagers(), null);
-
-        SSLServerSocketFactory ssfactory = sslContext.getServerSocketFactory();
 
         if(this.access_log != null) {
             LogTool.setAccessLog(this.access_log);
@@ -230,6 +206,35 @@ public class MollybService {
         if(this.error_log != null) {
             LogTool.setErrorLog(this.error_log);
         }
+
+        // we set up the keystore
+        // with the server certificate
+        String keystore = this.keystore;
+        String password = this.keystore_password;
+        if(this.key_password == null) {
+            this.key_password = this.keystore_password;
+        }
+        KeyStore keystore_object = KeyStore.getInstance(KeyStore.getDefaultType());
+        try {
+            keystore_object.load(new FileInputStream(keystore), this.keystore_password.toCharArray());
+        } catch (IOException e) {
+            new LogTool().error(LogTool.getLogPoint(), e);
+        }
+
+        TrustManager[] trust_all_clients = null;
+        try {
+            trust_all_clients = MollybToolkit.setupTrustManager();
+        } catch(Exception e) {
+            throw(e);
+        }
+
+        KeyManagerFactory keyManagerFactory = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
+        keyManagerFactory.init(keystore_object, this.key_password.toCharArray());
+
+        SSLContext sslContext = SSLContext.getInstance("TLS");
+        sslContext.init(keyManagerFactory.getKeyManagers(), trust_all_clients, null);
+
+        SSLServerSocketFactory ssfactory = sslContext.getServerSocketFactory();
 
         ExecutorService threadPool = new ThreadPoolExecutor(
             0,
@@ -242,12 +247,16 @@ public class MollybService {
 
         try (SSLServerSocket serverSocket = (SSLServerSocket) ssfactory.createServerSocket(this.port)) {
             serverSocket.setEnabledProtocols(new String[] {"TLSv1.3"});
+            serverSocket.setWantClientAuth(true);
 
-            System.out.println("Mollyb Server listening on port " + this.port + "...");
+            if(!this.is_embedded) {
+                System.out.println("Mollyb Server listening on port " + this.port + "...");
+            }
 
             while (!Thread.currentThread().isInterrupted()) {
                 SSLSocket clientSocket = (SSLSocket) serverSocket.accept();
-                // We trigger the handshake inside the thread instead
+                // We trigger the handshake inside the thread instead of now
+                // to mitigate some TLS issues
                 ServiceThread st = new ServiceThread(this.so_timeout, this.webroot, this.handlers, this.custom_not_found, this.is_embedded, this.debug);
                 threadPool.submit(() -> st.handle(clientSocket));
             }

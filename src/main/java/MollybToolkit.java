@@ -16,6 +16,14 @@ import static java.nio.file.Paths.get;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.X509ExtendedKeyManager;
+import javax.net.ssl.X509ExtendedTrustManager;
+import java.security.cert.X509Certificate;
+import java.security.KeyStore;
+import javax.net.ssl.*;
+
+
 /**
  * various helper methods
  **/
@@ -142,6 +150,39 @@ public class MollybToolkit {
             new LogTool().error(LogTool.getLogPoint(), e);
         }
         return path;
+    }
+
+
+    /**
+     * setup a Trust manager for client certificates that accepts self-signed certs
+     *
+     * @return the trust manager
+     */
+    protected static TrustManager[] setupTrustManager() {
+        TrustManager[] trust_all_clients = null;
+
+        try {
+
+            // We allow the TrustManager to trust all client certificates
+            trust_all_clients = new TrustManager[] {
+            new X509TrustManager() {
+                public X509Certificate[] getAcceptedIssuers() {
+                    return new X509Certificate[0];
+                }
+                public void checkClientTrusted(X509Certificate[] certs, String authType) {
+                    // Do nothing: Gemini uses self-signed client certificates (TOFU)
+                }
+                public void checkServerTrusted(X509Certificate[] certs, String authType) {}
+            }
+            };
+
+
+        } catch(Exception e) {
+
+        }
+
+        return trust_all_clients;
+
     }
 
 }

@@ -1,17 +1,12 @@
-#
-#
-#
-#
-#
-#
-#
-
-
-FULLCHAIN=/path/to/fullchain.pem
-PRIVKEY=/path/to/privkey.pem
-KEYFILE=keystore.jks
-PASSWORD=mysecret
-
-openssl pkcs12 -export -out /tmp/keystore.pkcs12 -in $FULLCHAIN -inkey $PRIVKEY -passout pass:$PASSWORD
-keytool -importkeystore -srckeystore /tmp/keystore.pkcs12 -srcstoretype PKCS12 -destkeystore $KEYFILE -srcstorepass $PASSWORD -deststorepass $PASSWORD
-rm /tmp/keystore.pkcs12
+keytool -genkeypair \
+  -alias serverkey \
+  -keyalg EC \
+  -groupname secp256r1 \
+  -sigalg SHA256withECDSA \
+  -validity 3650 \
+  -storetype PKCS12 \
+  -keystore keystore.jks \
+  -storepass mysecret \
+  -dname "CN=localhost" \
+  -ext "KeyUsage=digitalSignature" \
+  -ext "ExtendedKeyUsage=serverAuth"

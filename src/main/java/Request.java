@@ -1,6 +1,6 @@
 /**
  *
- * @copyright 2020 Wolfgang Hauptfleisch <dev@augmentedlogic.com>
+ * @copyright 2026 Wolfgang Hauptfleisch <dev@augmentedlogic.com>
  * Apache Licence Version 2.0
  * This file is part of mollyb
  *
@@ -26,10 +26,26 @@ import java.util.Scanner;
  **/
 public class Request {
 
+    /**
+     * client certificate was provided
+     **/
+    public static final int CLIENT_CERT_OK = 3;
+    /**
+     * client certificate was not provided
+     **/
+    public static final int CLIENT_CERT_NOT_AVAILABLE = 1;
+    /**
+     * client certificate expired
+     **/
+    public static final int CLIENT_CERT_EXPIRED = 2;
+
     private String path = null;
     private String query_string = null;
     private String remote_address = null;
-    private ClientIdentity client_identity;
+    private String client_identity_fingerprint = null;
+    private String client_identity_name = null;
+    private int client_identity_status = 0;
+    private byte[] client_identity_encoded;
 
     /**
      * set the remote address and parse the request path
@@ -51,13 +67,41 @@ public class Request {
     }
 
     /**
-     * set the client identity (not yet in use)
+     * set the sha-256 fingerprint of the client identity
      *
-     * @param client_identity the ClientIdentity object
+     * @param fingerprint sha-256 of the client cert
      **/
-    protected void setClientIdentity(ClientIdentity client_identity) {
-        this.client_identity = client_identity;
+    protected void setClientIdentityFingerprint(String fingerprint) {
+        this.client_identity_fingerprint = fingerprint;
     }
+
+    /**
+     * set the encoded byte string of the client identity
+     *
+     * @param encoded byte string
+     **/
+    protected void setClientIdentityEncoded(byte[] encoded) {
+        this.client_identity_encoded = encoded;
+    }
+
+    /**
+     * set the client identity status
+     *
+     * @param status indicating if cert is available or why it has failed
+     **/
+    protected void setClientIdentityStatus(int status) {
+        this.client_identity_status = status;
+    }
+
+    /**
+     * set the client identity name
+     *
+     * @param name the client certificate's human readable name
+     **/
+    protected void setClientIdentityName(String name) {
+        this.client_identity_name = name;
+    }
+
 
     /**
      * get the path from the requested URL
@@ -92,6 +136,44 @@ public class Request {
      **/
     public String getRemoteAddress() {
         return this.remote_address;
+    }
+
+
+    /**
+     * get the fingerprint
+     *
+     * @return the fingerprint
+     **/
+    public String getClientIdentityFingerprint() {
+        return this.client_identity_fingerprint;
+    }
+
+    /**
+     * get the encoded client certificate
+     *
+     * @return the encoded certificate
+     **/
+    public byte[] getClientIdentityEncoded() {
+        return this.client_identity_encoded;
+    }
+
+
+    /**
+     * get the client_identity_reason
+     *
+     * @return the client_identity_status
+     **/
+    public int getClientIdentityStatus() {
+        return this.client_identity_status;
+    }
+
+    /**
+     * get the client identity name
+     *
+     * @return name of the client certificate
+     **/
+    public String getClientIdentityName() {
+        return this.client_identity_name;
     }
 
     /**

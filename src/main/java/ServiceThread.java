@@ -1,6 +1,6 @@
 /**
  *
- * @copyright 2020 Wolfgang Hauptfleisch <dev@augmentedlogic.com>
+ * @copyright 2026 Wolfgang Hauptfleisch <dev@augmentedlogic.com>
  * Apache Licence Version 2.0
  * This file is part of mollyb
  *
@@ -146,6 +146,19 @@ class ServiceThread {
                     if(this.handler != null) {
 
                         if(this.is_embedded == true) {
+                            try {
+                                ClientIdentity ci = new ClientIdentity();
+                                ci.parse(socket);
+                                request.setClientIdentityStatus(ci.getStatus());
+                                if(ci.getStatus() == 3) {
+                                    request.setClientIdentityFingerprint(ci.getFingerprint());
+                                    request.setClientIdentityEncoded(ci.getEncoded());
+                                    request.setClientIdentityName(ci.getName());
+                                }
+                            } catch(Exception e) {
+                                // we add this to the error log later
+                            }
+
                             if(this.debug == true) {
                                 new LogTool().debug("SERVER: Serving dynamic content");
                             }
@@ -190,6 +203,7 @@ class ServiceThread {
                     } else if(is_media == true) {
                         // media files are written directly
                         // to the OutputStream via Files.copy
+                        @SuppressWarnings("unchecked")
                         HashMap<String, Object> info = MollybToolkit.getMediaInfo(final_path);
                         String media_mimetype = (String) info.get("mime");
                         payload_size = (long) info.get("size");
